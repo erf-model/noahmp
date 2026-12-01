@@ -584,6 +584,7 @@ module NoahmpIOVarType
     character(len=256)                                     ::  snicar_optic_flnm  ! SNICAR filename for optics parameters
     character(len=256)                                     ::  snicar_age_flnm    ! SNICAR filename for snow aging parameters
     integer(C_INT)                                         ::  xoffset, yoffset, xsglobal, ysglobal
+    logical                                                ::  offset_overridden = .false.
     integer                                                ::  MAX_SOIL_LEVELS
     real(kind=kind_noahmp),  allocatable, dimension(:)     ::  soil_thick_input
 

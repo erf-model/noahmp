@@ -10,12 +10,17 @@ extern "C" {
     void NoahmpInitMain_fi(NoahmpIO_type_fi* noahmpio);
     void NoahmpReadNamelist_fi(NoahmpIO_type_fi* noahmpio);
     void NoahmpReadTable_fi(NoahmpIO_type_fi* noahmpio);
+    void NoahmpSetSetupFile_fi(NoahmpIO_type_fi* noahmpio, const char* path, int* path_len);
+    void NoahmpSetGridOffset_fi(NoahmpIO_type_fi* noahmpio, int* xoff, int* yoff);
     void NoahmpReadLandHeader_fi(NoahmpIO_type_fi* noahmpio);
     void NoahmpReadLandMain_fi(NoahmpIO_type_fi* noahmpio);
     void NoahmpDriverMain_fi(NoahmpIO_type_fi* noahmpio);
     void NoahmpWriteLand_fi(NoahmpIO_type_fi* noahmpio, int* filenum);
+    void NoahmpWriteLandEx_fi(NoahmpIO_type_fi* noahmpio, int* filenum, int* is_first, int* is_last, int* nest_idx);
     void NoahmpWriteRestart_fi(NoahmpIO_type_fi* noahmpio, const char* dir, int* dir_len);
+    void NoahmpWriteRestartEx_fi(NoahmpIO_type_fi* noahmpio, const char* dir, int* dir_len, int* is_first, int* is_last, int* nest_idx);
     void NoahmpReadRestart_fi(NoahmpIO_type_fi* noahmpio, const char* dir, int* dir_len);
+    void NoahmpReadRestartEx_fi(NoahmpIO_type_fi* noahmpio, const char* dir, int* dir_len, int* is_first, int* is_last, int* nest_idx);
     void NoahmpIOTypeVectInit_fi(int* level, int* NBlocks);
 }
 
@@ -89,11 +94,17 @@ void NoahmpIO_type::WriteLand(int filenum) {
      NoahmpWriteLand_fi(&fptr, &filenum);
 };
 
+void NoahmpIO_type::WriteLand(int filenum, bool is_first, bool is_last, int nest_idx) {
+     int first = is_first ? 1 : 0;
+     int last  = is_last  ? 1 : 0;
+     NoahmpWriteLandEx_fi(&fptr, &filenum, &first, &last, &nest_idx);
+};
+
 // The directory length is passed to Fortran as an int; guard against a path so
 // long that the size_t -> int cast would overflow to a bogus/negative length.
 static int checked_dir_len(const std::string& dir, const char* who) {
      if (dir.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
-         std::cerr << who << ": directory path length " << dir.size()
+         std::cerr << who << ": path length " << dir.size()
                    << " exceeds INT_MAX and cannot be passed to the Fortran "
                       "interface." << std::endl;
          NoahmpIO_fatal(nullptr);
@@ -101,14 +112,37 @@ static int checked_dir_len(const std::string& dir, const char* who) {
      return static_cast<int>(dir.size());
 }
 
+void NoahmpIO_type::SetSetupFile(const std::string& path) {
+     int path_len = checked_dir_len(path, "NoahmpIO_type::SetSetupFile");
+     NoahmpSetSetupFile_fi(&fptr, path.c_str(), &path_len);
+};
+
+void NoahmpIO_type::SetGridOffset(int xoff, int yoff) {
+     NoahmpSetGridOffset_fi(&fptr, &xoff, &yoff);
+};
+
 void NoahmpIO_type::WriteRestart(const std::string& dir) {
      int dir_len = checked_dir_len(dir, "NoahmpIO_type::WriteRestart");
      NoahmpWriteRestart_fi(&fptr, dir.c_str(), &dir_len);
 };
 
+void NoahmpIO_type::WriteRestart(const std::string& dir, bool is_first, bool is_last, int nest_idx) {
+     int dir_len = checked_dir_len(dir, "NoahmpIO_type::WriteRestart");
+     int first = is_first ? 1 : 0;
+     int last  = is_last  ? 1 : 0;
+     NoahmpWriteRestartEx_fi(&fptr, dir.c_str(), &dir_len, &first, &last, &nest_idx);
+};
+
 void NoahmpIO_type::ReadRestart(const std::string& dir) {
      int dir_len = checked_dir_len(dir, "NoahmpIO_type::ReadRestart");
      NoahmpReadRestart_fi(&fptr, dir.c_str(), &dir_len);
+};
+
+void NoahmpIO_type::ReadRestart(const std::string& dir, bool is_first, bool is_last, int nest_idx) {
+     int dir_len = checked_dir_len(dir, "NoahmpIO_type::ReadRestart");
+     int first = is_first ? 1 : 0;
+     int last  = is_last  ? 1 : 0;
+     NoahmpReadRestartEx_fi(&fptr, dir.c_str(), &dir_len, &first, &last, &nest_idx);
 };
 
 

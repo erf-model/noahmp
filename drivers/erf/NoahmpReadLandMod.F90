@@ -136,42 +136,49 @@ subroutine NoahmpReadLandHeader(NoahmpIO)
     ierr = nf90_close(ncid)
     call error_handler(ierr, "READ_ERF_HDRINFO:  Problems closing NetCDF file.")
 
-    NoahmpIO%xoffset = 0
-    NoahmpIO%yoffset = 0
+    if (.not. NoahmpIO%offset_overridden) then
+       NoahmpIO%xoffset = 0
+       NoahmpIO%yoffset = 0
 
-    do ilev=0,NoahmpIO%level
+       do ilev=0,NoahmpIO%level
 
-      select case(ilev)
-      case(0)
-        ierr = nf90_open(NoahmpIO%erf_setup_file_01, NF90_NOWRITE, ncid)
-        call error_handler(ierr, "READ_ERF_HDRINFO: Problem opening wrfinput file: "//trim(NoahmpIO%erf_setup_file_01))
-      case(1)
-        ierr = nf90_open(NoahmpIO%erf_setup_file_02, NF90_NOWRITE, ncid)
-        call error_handler(ierr, "READ_ERF_HDRINFO: Problem opening wrfinput file: "//trim(NoahmpIO%erf_setup_file_02))
-      case(2)
-        ierr = nf90_open(NoahmpIO%erf_setup_file_03, NF90_NOWRITE, ncid)
-        call error_handler(ierr, "READ_ERF_HDRINFO: Problem opening wrfinput file: "//trim(NoahmpIO%erf_setup_file_03)) 
-      case default
-        if (NoahmpIO%rank == 0) print *, "Error: unsupported level: ", ilev
-        call NoahmpIO_abort()
-      end select
+         if (ilev == NoahmpIO%level .and. len_trim(NoahmpIO%erf_setup_file_lev) > 0) then
+           ierr = nf90_open(NoahmpIO%erf_setup_file_lev, NF90_NOWRITE, ncid)
+           call error_handler(ierr, "READ_ERF_HDRINFO: Problem opening wrfinput file: "//trim(NoahmpIO%erf_setup_file_lev))
+         else
+           select case(ilev)
+           case(0)
+             ierr = nf90_open(NoahmpIO%erf_setup_file_01, NF90_NOWRITE, ncid)
+             call error_handler(ierr, "READ_ERF_HDRINFO: Problem opening wrfinput file: "//trim(NoahmpIO%erf_setup_file_01))
+           case(1)
+             ierr = nf90_open(NoahmpIO%erf_setup_file_02, NF90_NOWRITE, ncid)
+             call error_handler(ierr, "READ_ERF_HDRINFO: Problem opening wrfinput file: "//trim(NoahmpIO%erf_setup_file_02))
+           case(2)
+             ierr = nf90_open(NoahmpIO%erf_setup_file_03, NF90_NOWRITE, ncid)
+             call error_handler(ierr, "READ_ERF_HDRINFO: Problem opening wrfinput file: "//trim(NoahmpIO%erf_setup_file_03))
+           case default
+             if (NoahmpIO%rank == 0) print *, "Error: unsupported level: ", ilev
+             call NoahmpIO_abort()
+           end select
+         end if
 
-      ierr = nf90_get_att(ncid, NF90_GLOBAL, "I_PARENT_START", is)
-      call error_handler(ierr, "READ_ERF_HDRINFO:  Problems finding global attribute 'I_PARENT_START'")
+         ierr = nf90_get_att(ncid, NF90_GLOBAL, "I_PARENT_START", is)
+         call error_handler(ierr, "READ_ERF_HDRINFO:  Problems finding global attribute 'I_PARENT_START'")
 
-      ierr = nf90_get_att(ncid, NF90_GLOBAL, "J_PARENT_START", js)
-      call error_handler(ierr, "READ_ERF_HDRINFO:  Problems finding global attribute 'J_PARENT_START'")
+         ierr = nf90_get_att(ncid, NF90_GLOBAL, "J_PARENT_START", js)
+         call error_handler(ierr, "READ_ERF_HDRINFO:  Problems finding global attribute 'J_PARENT_START'")
 
-      ierr = nf90_get_att(ncid, NF90_GLOBAL, "PARENT_GRID_RATIO", ratio)
-      call error_handler(ierr, "READ_ERF_HDRINFO:  Problems finding global attribute 'PARENT_GRID_RATIO'")
+         ierr = nf90_get_att(ncid, NF90_GLOBAL, "PARENT_GRID_RATIO", ratio)
+         call error_handler(ierr, "READ_ERF_HDRINFO:  Problems finding global attribute 'PARENT_GRID_RATIO'")
 
-      ierr = nf90_close(ncid)
-      call error_handler(ierr, "READ_ERF_HDRINFO:  Problems closing NetCDF file.")        
+         ierr = nf90_close(ncid)
+         call error_handler(ierr, "READ_ERF_HDRINFO:  Problems closing NetCDF file.")
 
-      NoahmpIO%xoffset = ratio*(NoahmpIO%xoffset+is-1)
-      NoahmpIO%yoffset = ratio*(NoahmpIO%yoffset+js-1)
+         NoahmpIO%xoffset = ratio*(NoahmpIO%xoffset+is-1)
+         NoahmpIO%yoffset = ratio*(NoahmpIO%yoffset+js-1)
 
-    end do
+       end do
+    end if
 
 end subroutine NoahmpReadLandHeader
 

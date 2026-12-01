@@ -17,22 +17,38 @@ module NoahmpReadRestartMod
 
 contains
 
-   subroutine NoahmpReadRestart(NoahmpIO, dir, maxblocks)
+   subroutine NoahmpReadRestart(NoahmpIO, dir, maxblocks, is_first, is_last, nest_idx)
 
       implicit none
 
       type(NoahmpIO_type), intent(inout) :: NoahmpIO
       character(len=*),    intent(in)    :: dir
       integer,             intent(in)    :: maxblocks
+      logical,             intent(in), optional :: is_first, is_last
+      integer,             intent(in), optional :: nest_idx
 
-      integer :: ierr, start(2), count(2)
+      integer :: ierr, start(2), count(2), nest_id
       integer :: file_nsoil, file_nsnow
       character(len=32)  :: lev_str  ! wide enough to avoid overflow for large level counts
+      character(len=32)  :: nest_str
       character(len=512) :: filename
+      logical :: open_file, close_file
 
-      if (NoahmpIO%blkid == 0) then
+      open_file = (NoahmpIO%blkid == 0)
+      if (present(is_first)) open_file = is_first
+      close_file = (NoahmpIO%blkid == (maxblocks - 1))
+      if (present(is_last)) close_file = is_last
+      nest_id = -1
+      if (present(nest_idx)) nest_id = nest_idx
+
+      if (open_file) then
          write (lev_str, '(I0)') NoahmpIO%LEVEL
-         filename = trim(dir)//"/Level_"//trim(lev_str)//".nc"
+         if (nest_id >= 0) then
+            write (nest_str, '(I0)') nest_id
+            filename = trim(dir)//"/Level_"//trim(lev_str)//"_"//trim(nest_str)//".nc"
+         else
+            filename = trim(dir)//"/Level_"//trim(lev_str)//".nc"
+         end if
 
          ierr = nf90_open(trim(filename), IOR(NF90_NOWRITE, NF90_MPIIO), &
                           ncid, comm=NoahmpIO%comm, info=MPI_INFO_NULL)
@@ -180,7 +196,7 @@ contains
       if (allocated(NoahmpIO%MassConcDUST4XY)) call get3d(ncid, "MassConcDUST4XY", NoahmpIO%MassConcDUST4XY, start, count, NoahmpIO%NSNOW, .false.)
       if (allocated(NoahmpIO%MassConcDUST5XY)) call get3d(ncid, "MassConcDUST5XY", NoahmpIO%MassConcDUST5XY, start, count, NoahmpIO%NSNOW, .false.)
 
-      if (NoahmpIO%blkid == (maxblocks-1)) then
+      if (close_file) then
          call check_nc(nf90_close(ncid), "close")
       end if
 

@@ -58,26 +58,36 @@ module NoahmpWriteRestartMod
 
 contains
 
-   subroutine NoahmpWriteRestart(NoahmpIO, dir, maxblocks)
+   subroutine NoahmpWriteRestart(NoahmpIO, dir, maxblocks, is_first, is_last, nest_idx)
 
       implicit none
 
       type(NoahmpIO_type), intent(inout) :: NoahmpIO
       character(len=*),    intent(in)    :: dir
       integer,             intent(in)    :: maxblocks
+      logical,             intent(in), optional :: is_first, is_last
+      integer,             intent(in), optional :: nest_idx
 
-      integer :: ierr, start(2), count(2)
+      integer :: ierr, start(2), count(2), nest_id
       integer :: nx, ny, nsoil_d, nsnow_d, nsnso_d, nrad_d
       integer :: rtype
       character(len=32)  :: lev_str  ! wide enough to avoid overflow for large level counts
+      character(len=32)  :: nest_str
       character(len=512) :: filename
-      logical :: ex
+      logical :: ex, open_file, close_file
 
       ! Match the NetCDF real type to the in-memory kind for a bit-exact round-trip.
       rtype = NF90_REAL
       if (kind_noahmp == 8) rtype = NF90_DOUBLE
 
-      if (NoahmpIO%blkid == 0) then
+      open_file = (NoahmpIO%blkid == 0)
+      if (present(is_first)) open_file = is_first
+      close_file = (NoahmpIO%blkid == (maxblocks - 1))
+      if (present(is_last)) close_file = is_last
+      nest_id = -1
+      if (present(nest_idx)) nest_id = nest_idx
+
+      if (open_file) then
          write (lev_str, '(I0)') NoahmpIO%LEVEL
 
          inquire (file=trim(dir), exist=ex)
@@ -89,7 +99,12 @@ contains
             end if
          end if
 
-         filename = trim(dir)//"/Level_"//trim(lev_str)//".nc"
+         if (nest_id >= 0) then
+            write (nest_str, '(I0)') nest_id
+            filename = trim(dir)//"/Level_"//trim(lev_str)//"_"//trim(nest_str)//".nc"
+         else
+            filename = trim(dir)//"/Level_"//trim(lev_str)//".nc"
+         end if
          call check_nc(nf90_create(trim(filename), IOR(NF90_CLOBBER, IOR(NF90_NETCDF4, NF90_MPIIO)), &
                        ncid, comm=NoahmpIO%comm, info=MPI_INFO_NULL), "create "//trim(filename))
 
@@ -397,7 +412,7 @@ contains
       if (allocated(NoahmpIO%MassConcDUST4XY)) call check_nc(nf90_put_var(ncid, id_mc_dust4, NoahmpIO%MassConcDUST4XY, start=(/start(1),1,start(2)/), count=(/count(1),NoahmpIO%NSNOW,count(2)/)), "put_var MassConcDUST4XY")
       if (allocated(NoahmpIO%MassConcDUST5XY)) call check_nc(nf90_put_var(ncid, id_mc_dust5, NoahmpIO%MassConcDUST5XY, start=(/start(1),1,start(2)/), count=(/count(1),NoahmpIO%NSNOW,count(2)/)), "put_var MassConcDUST5XY")
 
-      if (NoahmpIO%blkid == (maxblocks-1)) then
+      if (close_file) then
          call check_nc(nf90_close(ncid), "close")
       end if
 
