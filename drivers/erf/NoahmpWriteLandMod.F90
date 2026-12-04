@@ -21,21 +21,31 @@ module NoahmpWriteLandMod
 
 contains
 
-   subroutine NoahmpWriteLand(NoahmpIO, filenum, maxblocks)
+   subroutine NoahmpWriteLand(NoahmpIO, filenum, maxblocks, is_first, is_last, nest_idx)
 
       implicit none
 
       type(NoahmpIO_type), intent(inout) :: NoahmpIO
       integer, intent(in) :: filenum, maxblocks
+      logical, intent(in), optional :: is_first, is_last
+      integer, intent(in), optional :: nest_idx
 
       ! local variables
-      integer :: ierr, start(2), count(2), nx, ny, comp2d, nsoil
+      integer :: ierr, start(2), count(2), nx, ny, comp2d, nsoil, nest_id
       character(len=32) :: ts_str   ! wide enough to avoid overflow for large step counts
       character(len=32) :: lev_str  ! wide enough to avoid overflow for large level counts
-      character(len=100) :: dir, filename
-      logical :: ex
+      character(len=32) :: nest_str
+      character(len=128) :: dir, filename
+      logical :: ex, open_file, close_file
 
-      if (NoahmpIO%blkid == 0) then
+      open_file = (NoahmpIO%blkid == 0)
+      if (present(is_first)) open_file = is_first
+      close_file = (NoahmpIO%blkid == (maxblocks - 1))
+      if (present(is_last)) close_file = is_last
+      nest_id = -1
+      if (present(nest_idx)) nest_id = nest_idx
+
+      if (open_file) then
          write (ts_str, '(I12.5)') filenum   ! zero-pad to >=5 digits, grows for larger counts
          ts_str = adjustl(ts_str)            ! drop leading blanks, keep leading zeros
          write (lev_str, '(I0)') NoahmpIO%LEVEL
@@ -50,7 +60,12 @@ contains
             end if
          end if
 
-         filename = trim(dir)//"/Level_"//trim(lev_str)//".nc"
+         if (nest_id >= 0) then
+            write (nest_str, '(I0)') nest_id
+            filename = trim(dir)//"/Level_"//trim(lev_str)//"_"//trim(nest_str)//".nc"
+         else
+            filename = trim(dir)//"/Level_"//trim(lev_str)//".nc"
+         end if
          call check_nc(nf90_create(trim(filename), IOR(NF90_CLOBBER, IOR(NF90_NETCDF4, NF90_MPIIO)), &
                        ncid, comm=NoahmpIO%comm, info=MPI_INFO_NULL), "create "//trim(filename))
 
@@ -166,7 +181,7 @@ contains
       call check_nc(nf90_put_var(ncid, z0, NoahmpIO%Z0, start=start, count=count), "put_var Z0")
       call check_nc(nf90_put_var(ncid, znt, NoahmpIO%ZNT, start=start, count=count), "put_var ZNT")
 
-      if (NoahmpIO%blkid == (maxblocks-1)) then
+      if (close_file) then
          call check_nc(nf90_close(ncid), "close")
       end if
 

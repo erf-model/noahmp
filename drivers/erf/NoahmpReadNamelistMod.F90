@@ -432,6 +432,7 @@ contains
     NoahmpIO%erf_setup_file_01                 = erf_setup_file_01
     NoahmpIO%erf_setup_file_02                 = erf_setup_file_02
     NoahmpIO%erf_setup_file_03                 = erf_setup_file_03
+    NoahmpIO%offset_overridden                 = .false.
 
     select case(NoahmpIO%level)
     case(0)
