@@ -286,6 +286,13 @@ class NoahmpIO_type {
         void VarInitDefault();
         void InitMain();
         void ReadNamelist();
+        // Name the land setup file of level lev (0, 1 or 2) if namelist.erf left its
+        // ERF_SETUP_FILE_0<lev+1> empty: for a host that starts the level from a
+        // wrfinput file of its own, so that one file gives both the atmosphere and the
+        // land state. A name the namelist gives is kept. Call after ReadNamelist and
+        // before ReadLandHeader, for this block's level and every coarser one (the
+        // header reader opens their files too). Returns true if it set the name.
+        bool SetSetupFileIfUnset(int lev, const std::string& fname);
         void ReadTable();
         void ReadLandHeader();
         void ReadLandMain();
