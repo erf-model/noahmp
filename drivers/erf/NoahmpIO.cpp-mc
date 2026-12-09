@@ -9,6 +9,8 @@ extern "C" {
     void NoahmpIOVarInitDefault_fi(NoahmpIO_type_fi* noahmpio);
     void NoahmpInitMain_fi(NoahmpIO_type_fi* noahmpio);
     void NoahmpReadNamelist_fi(NoahmpIO_type_fi* noahmpio);
+    void NoahmpSetSetupFileIfUnset_fi(NoahmpIO_type_fi* noahmpio, int* lev, const char* fname,
+                                      int* fname_len, int* is_set);
     void NoahmpReadTable_fi(NoahmpIO_type_fi* noahmpio);
     void NoahmpSetSetupFile_fi(NoahmpIO_type_fi* noahmpio, const char* path, int* path_len);
     void NoahmpSetGridOffset_fi(NoahmpIO_type_fi* noahmpio, int* xoff, int* yoff);
@@ -72,6 +74,18 @@ void NoahmpIO_type::InitMain() {
 
 void NoahmpIO_type::ReadNamelist() {
      NoahmpReadNamelist_fi(&fptr);
+};
+
+bool NoahmpIO_type::SetSetupFileIfUnset(int lev, const std::string& fname) {
+     // The Fortran names hold 256 characters; it checks the length and the level
+     if (fname.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+         std::cerr << "NoahmpIO_type::SetSetupFileIfUnset: file name too long" << std::endl;
+         NoahmpIO_fatal(nullptr);
+     }
+     int fname_len = static_cast<int>(fname.size());
+     int is_set = 0;
+     NoahmpSetSetupFileIfUnset_fi(&fptr, &lev, fname.c_str(), &fname_len, &is_set);
+     return is_set != 0;
 };
 
 void NoahmpIO_type::ReadTable() {

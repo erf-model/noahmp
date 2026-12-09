@@ -219,6 +219,15 @@ target_link_libraries(test_io_sibling_nests_cpp PRIVATE
     noahmp_io_testsupport noahmp ${NETCDF_LIBRARIES_F90} ${NOAHMP_FORTRAN_RT})
 add_test(NAME io_sibling_nests_cpp COMMAND test_io_sibling_nests_cpp)
 
+# SetSetupFileIfUnset: a host-supplied land setup file when namelist.erf names none.
+add_executable(test_setup_file test_setup_file.cpp)
+add_dependencies(test_setup_file noahmp noahmp_io_testsupport)
+target_compile_features(test_setup_file PRIVATE cxx_std_17)
+target_include_directories(test_setup_file PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(test_setup_file PRIVATE
+    noahmp_io_testsupport noahmp ${NETCDF_LIBRARIES_F90} ${NOAHMP_FORTRAN_RT})
+add_test(NAME setup_file COMMAND test_setup_file)
+
 # NoahmpFatalMod: check_nc success returns; error status and NoahmpIO_abort
 # terminate. Abort cases detected by output, not exit code (see cpp-guard note).
 noahmp_add_io_test(test_io_abort test_abort_handler.cpp)
@@ -239,7 +248,7 @@ set_tests_properties(io_abort_direct PROPERTIES
 
 # Give every test its own artifacts/<name>/ working dir. Runs after add_test();
 # the test list comes from the TESTS property so it never drifts.
-set(NOAHMP_CONFIG_INPUT_TESTS config_smoke io_driver io_driver_cpp io_sibling_nests_cpp io_restart_step)
+set(NOAHMP_CONFIG_INPUT_TESTS config_smoke io_driver io_driver_cpp io_sibling_nests_cpp io_restart_step setup_file)
 get_property(_noahmp_tests DIRECTORY PROPERTY TESTS)
 foreach(t ${_noahmp_tests})
     if(t IN_LIST NOAHMP_CONFIG_INPUT_TESTS)

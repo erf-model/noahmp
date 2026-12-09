@@ -150,6 +150,61 @@ contains
     call NoahmpReadNamelist(blk)
   end subroutine NoahmpReadNamelist_fi
 
+  ! Name the land setup file of level lev (0, 1 or 2) if namelist.erf left its
+  ! ERF_SETUP_FILE_0<lev+1> empty; a name the namelist gives is kept. For a host that
+  ! starts the level from a wrfinput file of its own. Call after NoahmpReadNamelist_fi.
+  ! is_set is 1 if the name was set here, 0 if the namelist's was kept.
+  subroutine NoahmpSetSetupFileIfUnset_fi(NoahmpIO_cptr, lev, fname_cptr, fname_len, is_set) &
+       bind(C, name="NoahmpSetSetupFileIfUnset_fi")
+    use iso_c_binding, only : C_INT, C_CHAR
+    implicit none
+    type(NoahmpIO_type_fi), intent(inout) :: NoahmpIO_cptr
+    integer(C_INT), intent(in) :: lev
+    character(kind=C_CHAR), intent(in) :: fname_cptr(*)
+    integer(C_INT), intent(in) :: fname_len
+    integer(C_INT), intent(out) :: is_set
+    type(NoahmpIO_type), pointer :: blk
+    integer(C_INT) :: level, bid
+    character(len=256) :: fname
+    integer :: ic
+    if (lev < 0 .or. lev > 2) then
+       write(0,*) "NoahmpSetSetupFileIfUnset_fi: the driver has setup files for levels "// &
+                  "0-2 only, not level", lev
+       call NoahmpIO_abort()
+    end if
+    if (fname_len < 1 .or. fname_len > len(fname)) then
+       write(0,*) "NoahmpSetSetupFileIfUnset_fi: file name length", fname_len, &
+                  "is not between 1 and", len(fname)
+       call NoahmpIO_abort()
+    end if
+    fname = " "
+    do ic = 1, fname_len
+       fname(ic:ic) = fname_cptr(ic)
+    end do
+    call resolve_block(NoahmpIO_cptr, blk, level, bid)
+    is_set = 0
+    select case(lev)
+    case(0)
+       if (len_trim(blk%erf_setup_file_01) == 0) then
+          blk%erf_setup_file_01 = fname
+          is_set = 1
+       end if
+    case(1)
+       if (len_trim(blk%erf_setup_file_02) == 0) then
+          blk%erf_setup_file_02 = fname
+          is_set = 1
+       end if
+    case(2)
+       if (len_trim(blk%erf_setup_file_03) == 0) then
+          blk%erf_setup_file_03 = fname
+          is_set = 1
+       end if
+    end select
+    ! The block's own file follows, unless SetSetupFile already named it.
+    if (is_set == 1 .and. lev == blk%level .and. len_trim(blk%erf_setup_file_lev) == 0) &
+         blk%erf_setup_file_lev = fname
+  end subroutine NoahmpSetSetupFileIfUnset_fi
+
   subroutine NoahmpSetSetupFile_fi(NoahmpIO_cptr, path_cptr, path_len) bind(C, name="NoahmpSetSetupFile_fi")
     use iso_c_binding, only : C_INT, C_CHAR
     implicit none
