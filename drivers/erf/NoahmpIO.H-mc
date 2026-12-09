@@ -294,12 +294,17 @@ class NoahmpIO_type {
         // header reader opens their files too). Returns true if it set the name.
         bool SetSetupFileIfUnset(int lev, const std::string& fname);
         void ReadTable();
+        void SetSetupFile(const std::string& path);
+        void SetGridOffset(int xoff, int yoff);
         void ReadLandHeader();
         void ReadLandMain();
         void DriverMain();
         void WriteLand(int filenum);
+        void WriteLand(int filenum, bool is_first, bool is_last, int nest_idx = -1);
         void WriteRestart(const std::string& dir);
+        void WriteRestart(const std::string& dir, bool is_first, bool is_last, int nest_idx = -1);
         void ReadRestart(const std::string& dir);
+        void ReadRestart(const std::string& dir, bool is_first, bool is_last, int nest_idx = -1);
 
     private:
         NoahmpIO_type_fi fptr;

@@ -200,8 +200,44 @@ contains
           is_set = 1
        end if
     end select
-    if (is_set == 1 .and. lev == blk%level) blk%erf_setup_file_lev = fname
+    ! The block's own file follows, unless SetSetupFile already named it.
+    if (is_set == 1 .and. lev == blk%level .and. len_trim(blk%erf_setup_file_lev) == 0) &
+         blk%erf_setup_file_lev = fname
   end subroutine NoahmpSetSetupFileIfUnset_fi
+
+  subroutine NoahmpSetSetupFile_fi(NoahmpIO_cptr, path_cptr, path_len) bind(C, name="NoahmpSetSetupFile_fi")
+    use iso_c_binding, only : C_INT, C_CHAR
+    implicit none
+    type(NoahmpIO_type_fi), intent(inout) :: NoahmpIO_cptr
+    character(kind=C_CHAR), intent(in) :: path_cptr(*)
+    integer(C_INT), intent(in) :: path_len
+    type(NoahmpIO_type), pointer :: blk
+    integer(C_INT) :: level, bid
+    integer :: ic
+    call resolve_block(NoahmpIO_cptr, blk, level, bid)
+    if (path_len <= 0 .or. path_len > len(blk%erf_setup_file_lev)) then
+       write(0,*) "NoahmpSetSetupFile_fi: invalid path_len (must be in [1,", &
+                  len(blk%erf_setup_file_lev), "]):", path_len
+       call NoahmpIO_abort()
+    end if
+    blk%erf_setup_file_lev = " "
+    do ic = 1, path_len
+       blk%erf_setup_file_lev(ic:ic) = path_cptr(ic)
+    end do
+  end subroutine NoahmpSetSetupFile_fi
+
+  subroutine NoahmpSetGridOffset_fi(NoahmpIO_cptr, xoff, yoff) bind(C, name="NoahmpSetGridOffset_fi")
+    use iso_c_binding, only : C_INT
+    implicit none
+    type(NoahmpIO_type_fi), intent(inout) :: NoahmpIO_cptr
+    integer(C_INT), intent(in) :: xoff, yoff
+    type(NoahmpIO_type), pointer :: blk
+    integer(C_INT) :: level, bid
+    call resolve_block(NoahmpIO_cptr, blk, level, bid)
+    blk%xoffset = xoff
+    blk%yoffset = yoff
+    blk%offset_overridden = .true.
+  end subroutine NoahmpSetGridOffset_fi
 
   subroutine NoahmpReadLandHeader_fi(NoahmpIO_cptr) bind(C, name="NoahmpReadLandHeader_fi")
     use  iso_c_binding, only : C_INT 
@@ -244,6 +280,18 @@ contains
     call NoahmpWriteLand(blk, filenum, SIZE(NoahmpIO_vect(level)%NoahmpIO))
   end subroutine NoahmpWriteLand_fi
 
+  subroutine NoahmpWriteLandEx_fi(NoahmpIO_cptr, filenum, is_first, is_last, nest_idx) bind(C, name="NoahmpWriteLandEx_fi")
+    use iso_c_binding, only : C_INT
+    implicit none
+    type(NoahmpIO_type_fi), intent(inout) :: NoahmpIO_cptr
+    integer(C_INT), intent(in) :: filenum, is_first, is_last, nest_idx
+    type(NoahmpIO_type), pointer :: blk
+    integer(C_INT) :: level, bid
+    call resolve_block(NoahmpIO_cptr, blk, level, bid)
+    call NoahmpWriteLand(blk, filenum, SIZE(NoahmpIO_vect(level)%NoahmpIO), &
+                         is_first=(is_first /= 0), is_last=(is_last /= 0), nest_idx=nest_idx)
+  end subroutine NoahmpWriteLandEx_fi
+
   subroutine NoahmpWriteRestart_fi(NoahmpIO_cptr, dir_cptr, dir_len) bind(C, name="NoahmpWriteRestart_fi")
     use iso_c_binding, only : C_INT, C_CHAR
     implicit none
@@ -268,6 +316,31 @@ contains
     end block
   end subroutine NoahmpWriteRestart_fi
 
+  subroutine NoahmpWriteRestartEx_fi(NoahmpIO_cptr, dir_cptr, dir_len, is_first, is_last, nest_idx) bind(C, name="NoahmpWriteRestartEx_fi")
+    use iso_c_binding, only : C_INT, C_CHAR
+    implicit none
+    type(NoahmpIO_type_fi), intent(inout) :: NoahmpIO_cptr
+    character(kind=C_CHAR), intent(in) :: dir_cptr(*)
+    integer(C_INT), intent(in) :: dir_len, is_first, is_last, nest_idx
+    type(NoahmpIO_type), pointer :: blk
+    integer(C_INT) :: level, bid
+    integer :: ic
+    if (dir_len < 0) then
+       write(0,*) "NoahmpWriteRestartEx_fi: negative dir_len (likely an int "// &
+                  "overflow of the C++ string length):", dir_len
+       call NoahmpIO_abort()
+    end if
+    block
+      character(len=dir_len) :: dir
+      do ic = 1, dir_len
+         dir(ic:ic) = dir_cptr(ic)
+      end do
+      call resolve_block(NoahmpIO_cptr, blk, level, bid)
+      call NoahmpWriteRestart(blk, dir, SIZE(NoahmpIO_vect(level)%NoahmpIO), &
+                              is_first=(is_first /= 0), is_last=(is_last /= 0), nest_idx=nest_idx)
+    end block
+  end subroutine NoahmpWriteRestartEx_fi
+
   subroutine NoahmpReadRestart_fi(NoahmpIO_cptr, dir_cptr, dir_len) bind(C, name="NoahmpReadRestart_fi")
     use iso_c_binding, only : C_INT, C_CHAR
     implicit none
@@ -291,6 +364,31 @@ contains
       call NoahmpReadRestart(blk, dir, SIZE(NoahmpIO_vect(level)%NoahmpIO))
     end block
   end subroutine NoahmpReadRestart_fi
+
+  subroutine NoahmpReadRestartEx_fi(NoahmpIO_cptr, dir_cptr, dir_len, is_first, is_last, nest_idx) bind(C, name="NoahmpReadRestartEx_fi")
+    use iso_c_binding, only : C_INT, C_CHAR
+    implicit none
+    type(NoahmpIO_type_fi), intent(inout) :: NoahmpIO_cptr
+    character(kind=C_CHAR), intent(in) :: dir_cptr(*)
+    integer(C_INT), intent(in) :: dir_len, is_first, is_last, nest_idx
+    type(NoahmpIO_type), pointer :: blk
+    integer(C_INT) :: level, bid
+    integer :: ic
+    if (dir_len < 0) then
+       write(0,*) "NoahmpReadRestartEx_fi: negative dir_len (likely an int "// &
+                  "overflow of the C++ string length):", dir_len
+       call NoahmpIO_abort()
+    end if
+    block
+      character(len=dir_len) :: dir
+      do ic = 1, dir_len
+         dir(ic:ic) = dir_cptr(ic)
+      end do
+      call resolve_block(NoahmpIO_cptr, blk, level, bid)
+      call NoahmpReadRestart(blk, dir, SIZE(NoahmpIO_vect(level)%NoahmpIO), &
+                             is_first=(is_first /= 0), is_last=(is_last /= 0), nest_idx=nest_idx)
+    end block
+  end subroutine NoahmpReadRestartEx_fi
 
   subroutine NoahmpIOTypeVectInit_fi(level, NBlocks) bind(C, name="NoahmpIOTypeVectInit_fi")
     use iso_c_binding, only : C_INT
